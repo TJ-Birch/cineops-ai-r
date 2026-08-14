@@ -4,13 +4,23 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from cineops.auth import (
+    AuthError,
+    authenticate_user,
+    authorize_project,
+    create_user,
+    issue_token,
+    project_for_resource,
+    verify_token,
+)
 from cineops.config import get_settings
-from cineops.database import check_database, get_session, initialize_database
+from cineops.database import SessionLocal, check_database, get_session, initialize_database
 from cineops.extraction import ExtractionError, RuleBasedProvider, analyze_screenplay
 from cineops.impact import (
     ImpactAnalysisError,
@@ -36,6 +46,51 @@ app = FastAPI(title="CineOps AI", version="0.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
 
 
+class Credentials(BaseModel):
+    email: str
+    password: str
+    display_name: str = ""
+
+
+@app.middleware("http")
+async def enforce_api_access(request: Request, call_next):  # type: ignore[no-untyped-def]
+    path = request.url.path
+    public = path in {
+        "/api/health",
+        "/api/health/database",
+        "/api/auth/register",
+        "/api/auth/login",
+    }
+    if not path.startswith("/api/") or public:
+        return await call_next(request)
+    authorization = request.headers.get("authorization", "")
+    if not authorization.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+    try:
+        user_id = verify_token(authorization[7:], get_settings().auth_secret)
+        parts = [part for part in path.split("/") if part]
+        protected_resources = {
+            "projects",
+            "screenplays",
+            "scenes",
+            "requirements",
+            "recommendations",
+            "proposals",
+            "research",
+        }
+        if len(parts) >= 3 and parts[1] in protected_resources:
+            resource_id = int(parts[2])
+            with SessionLocal() as session:
+                project_id = project_for_resource(session, parts[1], resource_id)
+                if project_id is not None:
+                    permission = "read" if request.method == "GET" else "write"
+                    authorize_project(session, user_id, project_id, permission)
+        request.state.user_id = user_id
+    except (AuthError, ValueError):
+        return JSONResponse(status_code=403, content={"detail": "Project access denied"})
+    return await call_next(request)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="index.html")
@@ -49,6 +104,35 @@ async def api_health() -> dict[str, str]:
 @app.get("/api/health/database")
 async def database_health(session: Annotated[Session, Depends(get_session)]) -> dict[str, Any]:
     return {"status": "ok" if check_database(session) else "error", "service": "database"}
+
+
+@app.post("/api/auth/register", status_code=201)
+async def register(
+    credentials: Credentials, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    try:
+        user = create_user(
+            session, credentials.email, credentials.display_name, credentials.password
+        )
+    except AuthError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"id": user.id, "email": user.email}
+
+
+@app.post("/api/auth/login")
+async def login(
+    credentials: Credentials, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    try:
+        user = authenticate_user(session, credentials.email, credentials.password)
+    except AuthError as error:
+        raise HTTPException(status_code=401, detail=str(error)) from error
+    settings = get_settings()
+    return {
+        "access_token": issue_token(user.id, settings.auth_secret, settings.auth_token_seconds),
+        "token_type": "bearer",
+        "expires_in": settings.auth_token_seconds,
+    }
 
 
 @app.post("/api/projects/{project_id}/screenplays", status_code=201)

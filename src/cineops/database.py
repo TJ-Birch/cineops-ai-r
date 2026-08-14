@@ -74,6 +74,7 @@ class User(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(300), default="")
     memberships: Mapped[list[ProjectMembership]] = relationship(back_populates="user")
 
 
