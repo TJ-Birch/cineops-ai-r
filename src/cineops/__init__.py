@@ -1,2 +1,1 @@
 """CineOps AI application package."""
-

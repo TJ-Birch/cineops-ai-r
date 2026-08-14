@@ -9,4 +9,3 @@ class InlineJobRunner:
 
     async def enqueue(self, job: Callable[[], Awaitable[T]]) -> T:
         return await job()
-

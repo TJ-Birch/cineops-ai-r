@@ -9,4 +9,3 @@ def test_inline_job_runner() -> None:
 
     result = asyncio.run(InlineJobRunner().enqueue(work))
     assert result == "complete"
-
