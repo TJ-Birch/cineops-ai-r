@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     parallel_api_key: str = ""
     research_cache_seconds: int = 3600
+    auth_secret: str = "change-me-in-production"
+    auth_token_seconds: int = 3600
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
