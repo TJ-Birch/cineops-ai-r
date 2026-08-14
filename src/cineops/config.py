@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     upload_dir: str = ".data/uploads"
     max_upload_bytes: int = 10 * 1024 * 1024
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
