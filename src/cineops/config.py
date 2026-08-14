@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 10 * 1024 * 1024
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    parallel_api_key: str = ""
+    research_cache_seconds: int = 3600
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

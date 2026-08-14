@@ -18,6 +18,7 @@ from cineops.impact import (
     apply_proposal,
     decide_recommendation,
 )
+from cineops.research import DemoResearchProvider, ResearchError, run_research
 from cineops.screenplays import ScreenplayUploadError, store_screenplay
 from cineops.workspace import get_project, production_health, project_scenes
 
@@ -246,3 +247,34 @@ async def confirm_proposal(
     except ImpactAnalysisError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return {"id": proposal.id, "status": proposal.status}
+
+
+@app.post("/api/projects/{project_id}/research")
+async def research_production_question(
+    project_id: int,
+    question: str,
+    session: Annotated[Session, Depends(get_session)],
+    scene_id: int | None = None,
+    refresh: bool = False,
+) -> dict[str, Any]:
+    try:
+        report, cached = run_research(
+            session,
+            project_id,
+            question,
+            DemoResearchProvider(),
+            scene_id=scene_id,
+            cache_seconds=get_settings().research_cache_seconds,
+            refresh=refresh,
+        )
+    except ResearchError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "id": report.id,
+        "status": report.status,
+        "error": report.error,
+        "findings": report.findings,
+        "retrieved_at": report.retrieved_at,
+        "expires_at": report.expires_at,
+        "cached": cached,
+    }
