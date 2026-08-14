@@ -1,0 +1,13 @@
+groups:
+  - name: cineops
+    rules:
+      - alert: CineOpsAIFailures
+        expr: increase(cineops_ai_request_failures_total[10m]) > 3
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Repeated AI processing failures"}
+      - alert: CineOpsCriticalProductionRisk
+        expr: cineops_production_risks{risk_level="critical"} > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Critical production risk is open"}
