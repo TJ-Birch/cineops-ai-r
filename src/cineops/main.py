@@ -1,12 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from opentelemetry import trace
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,7 @@ from cineops.impact import (
     apply_proposal,
     decide_recommendation,
 )
+from cineops.observability import Telemetry, configure_observability, correlation_id
 from cineops.research import DemoResearchProvider, ResearchError, run_research
 from cineops.screenplays import ScreenplayUploadError, store_screenplay
 from cineops.workspace import get_project, production_health, project_scenes
@@ -39,11 +42,31 @@ templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     initialize_database()
+    settings = get_settings()
+    configure_observability(settings.otel_service_name, settings.otel_exporter_otlp_endpoint)
     yield
 
 
 app = FastAPI(title="CineOps AI", version="0.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
+telemetry = Telemetry()
+
+
+@app.middleware("http")
+async def add_observability(request: Request, call_next):  # type: ignore[no-untyped-def]
+    started = perf_counter()
+    request_id = correlation_id(request.headers.get("x-correlation-id"))
+    with trace.get_tracer("cineops.http").start_as_current_span("http.request") as span:
+        span.set_attribute("http.request.method", request.method)
+        span.set_attribute("url.path", request.url.path)
+        span.set_attribute("cineops.correlation_id", request_id)
+        response = await call_next(request)
+    duration_ms = (perf_counter() - started) * 1000
+    route = request.scope.get("route")
+    operation = route.path if route else "unmatched"
+    telemetry.record_request(duration_ms, str(operation), str(response.status_code))
+    response.headers["X-Correlation-ID"] = request_id
+    return response
 
 
 class Credentials(BaseModel):

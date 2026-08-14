@@ -1,0 +1,12 @@
+{
+  "title": "CineOps Control Tower",
+  "uid": "cineops-control-tower",
+  "schemaVersion": 41,
+  "panels": [
+    {"type": "timeseries", "title": "API latency", "targets": [{"expr": "rate(cineops_http_request_duration_milliseconds_sum[5m]) / rate(cineops_http_request_duration_milliseconds_count[5m])"}]},
+    {"type": "stat", "title": "AI failures", "targets": [{"expr": "sum(increase(cineops_ai_request_failures_total[1h]))"}]},
+    {"type": "stat", "title": "Critical production risks", "targets": [{"expr": "sum(cineops_production_risks{risk_level=\"critical\"})"}]},
+    {"type": "timeseries", "title": "Budget variance", "targets": [{"expr": "cineops_production_budget_variance_USD"}]},
+    {"type": "timeseries", "title": "Schedule delay", "targets": [{"expr": "cineops_production_schedule_delay_h"}]}
+  ]
+}

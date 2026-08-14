@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     research_cache_seconds: int = 3600
     auth_secret: str = "change-me-in-production"
     auth_token_seconds: int = 3600
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "cineops-api"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
