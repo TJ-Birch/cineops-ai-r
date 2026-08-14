@@ -9,6 +9,7 @@ Prerequisite: [uv](https://docs.astral.sh/uv/).
 ```bash
 cp .env.example .env
 make setup
+make migrate
 make seed
 make dev
 ```
@@ -51,10 +52,10 @@ See [docs/architecture.md](docs/architecture.md) for the initial stack, boundari
 
 - `make setup` — create/update the virtual environment
 - `make dev` — run the application
+- `make migrate` — apply idempotent database migrations
 - `make seed` — load idempotent demonstration data
 - `make lint` — run static lint checks
 - `make format` — format source files
 - `make typecheck` — run strict type checking
 - `make test` — run tests with coverage
 - `make check` — run the full local CI suite
-
