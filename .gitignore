@@ -12,6 +12,7 @@ dist/
 build/
 *.egg-info/
 *.db
+.data/
 .DS_Store
 .idea/
 .vscode/
