@@ -12,6 +12,12 @@ from sqlalchemy.orm import Session
 from cineops.config import get_settings
 from cineops.database import check_database, get_session, initialize_database
 from cineops.extraction import ExtractionError, RuleBasedProvider, analyze_screenplay
+from cineops.impact import (
+    ImpactAnalysisError,
+    analyze_change,
+    apply_proposal,
+    decide_recommendation,
+)
 from cineops.screenplays import ScreenplayUploadError, store_screenplay
 from cineops.workspace import get_project, production_health, project_scenes
 
@@ -197,3 +203,46 @@ async def edit_requirement(
         "source_excerpt": requirement.source_excerpt,
         "review_status": requirement.review_status,
     }
+
+
+@app.post("/api/scenes/{scene_id}/impact-analysis")
+async def create_impact_analysis(
+    scene_id: int,
+    description: str,
+    changes: dict[str, object],
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, Any]:
+    try:
+        report = analyze_change(session, scene_id, description, changes)
+    except ImpactAnalysisError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "proposal_id": report.proposal_id,
+        "impacts": [impact.__dict__ for impact in report.impacts],
+        "recommendation_ids": report.recommendation_ids,
+        "plan_mutated": False,
+    }
+
+
+@app.patch("/api/recommendations/{recommendation_id}")
+async def recommendation_decision(
+    recommendation_id: int,
+    decision: str,
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, Any]:
+    try:
+        recommendation = decide_recommendation(session, recommendation_id, decision)
+    except ImpactAnalysisError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"id": recommendation.id, "status": recommendation.status}
+
+
+@app.post("/api/proposals/{proposal_id}/apply")
+async def confirm_proposal(
+    proposal_id: int, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    try:
+        proposal = apply_proposal(session, proposal_id)
+    except ImpactAnalysisError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"id": proposal.id, "status": proposal.status}
