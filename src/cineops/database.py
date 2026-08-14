@@ -1,26 +1,213 @@
-from collections.abc import AsyncGenerator
-from datetime import datetime, timezone
+from __future__ import annotations
 
-from sqlalchemy import DateTime, String, create_engine, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from collections.abc import AsyncGenerator
+from datetime import date, datetime, timezone
+from enum import Enum
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    text,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 from sqlalchemy.pool import StaticPool
 
 from cineops.config import get_settings
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class ReviewStatus(str, Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
 
 
 class Base(DeclarativeBase):
     pass
 
 
-class Project(Base):
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class Project(TimestampMixin, Base):
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     status: Mapped[str] = mapped_column(String(40), default="planning")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    budget_cents: Mapped[int | None] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    screenplay_versions: Mapped[list[ScreenplayVersion]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
     )
+    memberships: Mapped[list[ProjectMembership]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    display_name: Mapped[str] = mapped_column(String(120))
+    memberships: Mapped[list[ProjectMembership]] = relationship(back_populates="user")
+
+
+class ProjectMembership(TimestampMixin, Base):
+    __tablename__ = "project_memberships"
+    __table_args__ = (UniqueConstraint("project_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(30), default="viewer")
+    project: Mapped[Project] = relationship(back_populates="memberships")
+    user: Mapped[User] = relationship(back_populates="memberships")
+
+
+class ScreenplayVersion(TimestampMixin, Base):
+    __tablename__ = "screenplay_versions"
+    __table_args__ = (UniqueConstraint("project_id", "version_number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    version_number: Mapped[int] = mapped_column(Integer)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    storage_key: Mapped[str] = mapped_column(String(500), unique=True)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+    processing_status: Mapped[str] = mapped_column(String(30), default="pending")
+    processing_error: Mapped[str | None] = mapped_column(Text)
+    project: Mapped[Project] = relationship(back_populates="screenplay_versions")
+    scenes: Mapped[list[Scene]] = relationship(
+        back_populates="screenplay", cascade="all, delete-orphan"
+    )
+
+
+class Scene(TimestampMixin, Base):
+    __tablename__ = "scenes"
+    __table_args__ = (UniqueConstraint("screenplay_id", "scene_number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    screenplay_id: Mapped[int] = mapped_column(
+        ForeignKey("screenplay_versions.id", ondelete="CASCADE")
+    )
+    scene_number: Mapped[str] = mapped_column(String(30))
+    heading: Mapped[str] = mapped_column(String(300))
+    location: Mapped[str] = mapped_column(String(200))
+    interior_exterior: Mapped[str] = mapped_column(String(20))
+    time_of_day: Mapped[str] = mapped_column(String(30))
+    source_page: Mapped[int | None] = mapped_column(Integer)
+    source_start_line: Mapped[int | None] = mapped_column(Integer)
+    source_end_line: Mapped[int | None] = mapped_column(Integer)
+    complexity_score: Mapped[float] = mapped_column(Float, default=0.0)
+    screenplay: Mapped[ScreenplayVersion] = relationship(back_populates="scenes")
+    requirements: Mapped[list[ProductionRequirement]] = relationship(
+        back_populates="scene", cascade="all, delete-orphan"
+    )
+
+
+class ProductionRequirement(TimestampMixin, Base):
+    __tablename__ = "production_requirements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scene_id: Mapped[int] = mapped_column(ForeignKey("scenes.id", ondelete="CASCADE"))
+    department: Mapped[str] = mapped_column(String(60))
+    category: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[int | None] = mapped_column(Integer)
+    source_excerpt: Mapped[str | None] = mapped_column(Text)
+    source_page: Mapped[int | None] = mapped_column(Integer)
+    ai_derived: Mapped[bool] = mapped_column(Boolean, default=True)
+    provider: Mapped[str | None] = mapped_column(String(60))
+    model_version: Mapped[str | None] = mapped_column(String(120))
+    prompt_version: Mapped[str | None] = mapped_column(String(60))
+    confidence: Mapped[float | None] = mapped_column(Float)
+    review_status: Mapped[str] = mapped_column(String(20), default=ReviewStatus.pending.value)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scene: Mapped[Scene] = relationship(back_populates="requirements")
+
+
+class Availability(TimestampMixin, Base):
+    __tablename__ = "availability"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    resource_type: Mapped[str] = mapped_column(String(40))
+    resource_name: Mapped[str] = mapped_column(String(200))
+    available_from: Mapped[date] = mapped_column(Date)
+    available_to: Mapped[date] = mapped_column(Date)
+    is_hard_constraint: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Risk(TimestampMixin, Base):
+    __tablename__ = "risks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    scene_id: Mapped[int | None] = mapped_column(ForeignKey("scenes.id", ondelete="CASCADE"))
+    category: Mapped[str] = mapped_column(String(60))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(String(20))
+    confidence: Mapped[float | None] = mapped_column(Float)
+    estimated_exposure_cents: Mapped[int | None] = mapped_column(Integer)
+    evidence: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(30), default="open")
+
+
+class Recommendation(TimestampMixin, Base):
+    __tablename__ = "recommendations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    risk_id: Mapped[int | None] = mapped_column(ForeignKey("risks.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))
+    rationale: Mapped[str] = mapped_column(Text)
+    proposed_changes: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(30), default="proposed")
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(100))
+    entity_type: Mapped[str] = mapped_column(String(80))
+    entity_id: Mapped[int | None] = mapped_column(Integer)
+    before: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    after: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 def build_engine(database_url: str | None = None):  # type: ignore[no-untyped-def]
