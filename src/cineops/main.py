@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from cineops.config import get_settings
 from cineops.database import check_database, get_session, initialize_database
+from cineops.extraction import ExtractionError, RuleBasedProvider, analyze_screenplay
 from cineops.screenplays import ScreenplayUploadError, store_screenplay
 
 PACKAGE_DIR = Path(__file__).parent
@@ -86,3 +87,38 @@ async def screenplay_status(
         "status": screenplay.processing_status,
         "error": screenplay.processing_error,
     }
+
+
+@app.post("/api/screenplays/{screenplay_id}/analyze")
+async def analyze_uploaded_screenplay(
+    screenplay_id: int, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    from cineops.database import ScreenplayVersion
+
+    screenplay = session.get(ScreenplayVersion, screenplay_id)
+    if screenplay is None:
+        raise HTTPException(status_code=404, detail="Screenplay not found")
+    try:
+        scenes = analyze_screenplay(session, screenplay, RuleBasedProvider())
+    except ExtractionError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"screenplay_id": screenplay.id, "scene_count": len(scenes), "status": "complete"}
+
+
+@app.patch("/api/requirements/{requirement_id}/review")
+async def review_requirement(
+    requirement_id: int,
+    status: str,
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, Any]:
+    from cineops.database import ProductionRequirement, ReviewStatus, utc_now
+
+    if status not in {item.value for item in ReviewStatus}:
+        raise HTTPException(status_code=422, detail="Invalid review status")
+    requirement = session.get(ProductionRequirement, requirement_id)
+    if requirement is None:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+    requirement.review_status = status
+    requirement.reviewed_at = utc_now()
+    session.commit()
+    return {"id": requirement.id, "status": requirement.review_status}

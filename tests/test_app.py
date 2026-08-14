@@ -1,7 +1,14 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
-from cineops.database import initialize_database
+from cineops.database import (
+    ProductionRequirement,
+    Project,
+    ScreenplayVersion,
+    SessionLocal,
+    initialize_database,
+)
 from cineops.main import app
 
 
@@ -38,3 +45,43 @@ async def test_database_health() -> None:
 async def test_application_lifespan() -> None:
     async with app.router.lifespan_context(app):
         pass
+
+
+@pytest.mark.anyio
+async def test_analyze_and_review_workflow() -> None:
+    with SessionLocal() as session:
+        project = Project(name="API extraction project")
+        screenplay = ScreenplayVersion(
+            version_number=1,
+            filename="api.txt",
+            content_type="text/plain",
+            storage_key="tests/api.txt",
+            content_sha256="api-extraction",
+            extracted_text="INT. KITCHEN - NIGHT\nA red umbrella sits beside a car.",
+            processing_status="complete",
+        )
+        project.screenplay_versions.append(screenplay)
+        session.add(project)
+        session.commit()
+        screenplay_id = screenplay.id
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        analyzed = await client.post(f"/api/screenplays/{screenplay_id}/analyze")
+        assert analyzed.json()["scene_count"] == 1
+        with SessionLocal() as session:
+            requirement = session.scalar(select(ProductionRequirement))
+            assert requirement is not None
+            requirement_id = requirement.id
+        reviewed = await client.patch(
+            f"/api/requirements/{requirement_id}/review", params={"status": "approved"}
+        )
+        assert reviewed.json()["status"] == "approved"
+
+
+@pytest.mark.anyio
+async def test_missing_analysis_resources_return_not_found() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post("/api/screenplays/99999/analyze")).status_code == 404
+        assert (
+            await client.patch("/api/requirements/99999/review", params={"status": "approved"})
+        ).status_code == 404
