@@ -1,4 +1,7 @@
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
 from cineops.auth import (
     AuthError,
     authenticate_user,
@@ -11,9 +14,6 @@ from cineops.auth import (
     verify_password,
     verify_token,
 )
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
 from cineops.database import Base, ProjectMembership
 from cineops.seed import seed_demo
 

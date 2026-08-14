@@ -58,4 +58,5 @@ See [docs/architecture.md](docs/architecture.md) for the initial stack, boundari
 - `make format` — format source files
 - `make typecheck` — run strict type checking
 - `make test` — run tests with coverage
+- `make eval` — run offline AI quality evaluation gates
 - `make check` — run the full local CI suite
