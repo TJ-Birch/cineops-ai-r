@@ -30,4 +30,8 @@ section p { color: #b8bdc9; margin-bottom: 0; }
 .scene-number { color: #f2b84b; font-weight: 700; }
 .scene-card li em { color: #f2b84b; margin-left: .5rem; }
 .empty-state { padding: 2rem; border: 1px dashed #3a4050; border-radius: 1rem; }
+.demo-steps { display: grid; gap: 1rem; padding: 0; counter-reset: demo; }
+.demo-steps li { list-style: none; display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; padding: 1rem; border-bottom: 1px solid #292e3a; }
+.demo-steps span { color: #b8bdc9; }
+.demo-action { margin: 2rem 0; background: #f2b84b; color: #17130a; border: 0; border-radius: .75rem; padding: 1rem 1.5rem; font-weight: 800; cursor: pointer; }
 

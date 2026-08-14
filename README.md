@@ -16,6 +16,8 @@ make dev
 
 Open <http://127.0.0.1:8000>. API documentation is available at <http://127.0.0.1:8000/docs>.
 
+The guided demo is available at <http://127.0.0.1:8000/demo> and uses an original sample screenplay from `samples/`.
+
 Health checks:
 
 ```bash
@@ -47,6 +49,14 @@ Docker is optional for the local quick start. The API's PostgreSQL driver and Re
 ## Project structure and decisions
 
 See [docs/architecture.md](docs/architecture.md) for the initial stack, boundaries, and repository layout.
+
+Operational documentation: [security](docs/security.md), [observability](docs/observability.md), [quality budgets](docs/quality-budgets.md), and [demo/deployment runbook](docs/demo-runbook.md).
+
+## Responsible AI boundaries
+
+AI-derived analysis is a reviewable proposal, not the production system of record. CineOps AI can miss requirements or estimate impacts incorrectly. Producers remain responsible for budgets, permits, safety, labor rules, schedules, and final decisions. Never upload confidential material to an environment whose storage and provider-retention policies have not been approved.
+
+Public demo: _deploy `render.yaml` and add the URL here_. Demo video: _add a YouTube or Vimeo URL here_.
 
 ## Commands
 

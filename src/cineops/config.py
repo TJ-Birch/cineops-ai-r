@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     auth_token_seconds: int = 3600
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "cineops-api"
+    demo_reset_token: str = "change-me"
+    rate_limit_per_minute: int = 120
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

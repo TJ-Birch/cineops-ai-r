@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: cineops-ai
+    runtime: docker
+    healthCheckPath: /api/health
+    envVars:
+      - {key: APP_HOST, value: 0.0.0.0}
+      - {key: APP_PORT, value: 8000}
+      - {key: AUTH_SECRET, generateValue: true}
+      - {key: DEMO_RESET_TOKEN, generateValue: true}
+      - {key: DATABASE_URL, fromDatabase: {name: cineops-db, property: connectionString}}
+databases:
+  - name: cineops-db
+    plan: basic-256mb
+
