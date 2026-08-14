@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Guided demo · CineOps AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/app.css') }}">
+  </head>
+  <body class="workspace-body">
+    <main class="workspace">
+      <p class="eyebrow">Five-minute guided demo</p>
+      <h1>See a creative change before it becomes a production problem.</h1>
+      <ol class="demo-steps">
+        <li><strong>Screenplay</strong><span>{{ screenplay.filename }} · version {{ screenplay.version_number }}</span></li>
+        <li><strong>Breakdown</strong><span>{{ scenes|length }} scenes with evidence-linked requirements</span></li>
+        <li><strong>Review</strong><span>Human approval remains the source of truth</span></li>
+        <li><strong>Change</strong><span>Move the restaurant scene to an outdoor rooftop at night</span></li>
+        <li><strong>Impact</strong><span>See cost, schedule, safety, sound, lighting, and continuity effects</span></li>
+      </ol>
+      <form method="post" action="/demo/impact"><button class="demo-action" type="submit">Analyze rooftop-at-night change</button></form>
+      {% if impact %}
+      <section aria-labelledby="impact-heading">
+        <h2 id="impact-heading">Impact report</h2>
+        <div class="scene-list">
+          {% for item in impact.impacts %}
+          <article class="scene-card"><h3>{{ item.department|title }}</h3><p>{{ item.effect }}</p><p>{{ item.severity|upper }} · confidence {{ item.confidence }}</p></article>
+          {% endfor %}
+        </div>
+        <p>No production facts were changed. Applying a recommendation requires explicit approval.</p>
+      </section>
+      {% endif %}
+    </main>
+  </body>
+</html>
+

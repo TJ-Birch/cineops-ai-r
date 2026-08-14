@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, time
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -23,6 +23,7 @@ from cineops.auth import (
 )
 from cineops.config import get_settings
 from cineops.database import SessionLocal, check_database, get_session, initialize_database
+from cineops.demo import demo_impact, prepare_demo, reset_demo
 from cineops.extraction import ExtractionError, RuleBasedProvider, analyze_screenplay
 from cineops.impact import (
     ImpactAnalysisError,
@@ -50,6 +51,20 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="CineOps AI", version="0.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
 telemetry = Telemetry()
+request_buckets: dict[str, tuple[int, int]] = {}
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):  # type: ignore[no-untyped-def]
+    if request.url.path.startswith("/api/"):
+        minute = int(time() // 60)
+        client = request.client.host if request.client else "unknown"
+        bucket_minute, count = request_buckets.get(client, (minute, 0))
+        count = count + 1 if bucket_minute == minute else 1
+        request_buckets[client] = (minute, count)
+        if count > get_settings().rate_limit_per_minute:
+            return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -117,6 +132,36 @@ async def enforce_api_access(request: Request, call_next):  # type: ignore[no-un
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="index.html")
+
+
+@app.get("/demo", response_class=HTMLResponse)
+async def demo(request: Request, session: Annotated[Session, Depends(get_session)]) -> HTMLResponse:
+    context = prepare_demo(session)
+    return templates.TemplateResponse(
+        request=request, name="demo.html", context={**context, "impact": None}
+    )
+
+
+@app.post("/demo/impact", response_class=HTMLResponse)
+async def run_demo_impact(
+    request: Request, session: Annotated[Session, Depends(get_session)]
+) -> HTMLResponse:
+    context = prepare_demo(session)
+    impact = demo_impact(session, context["first_scene"].id)
+    return templates.TemplateResponse(
+        request=request, name="demo.html", context={**context, "impact": impact}
+    )
+
+
+@app.post("/api/demo/reset")
+async def reset_public_demo(
+    request: Request, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    if request.headers.get("x-demo-reset-token") != get_settings().demo_reset_token:
+        raise HTTPException(status_code=403, detail="Invalid demo reset token")
+    context = reset_demo(session)
+    project = context["project"]
+    return {"status": "reset", "project_id": project.id}
 
 
 @app.get("/api/health")
