@@ -225,6 +225,20 @@ class ResearchReport(TimestampMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ScheduleOption(TimestampMixin, Base):
+    __tablename__ = "schedule_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    assignments: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+    score: Mapped[float] = mapped_column(Float)
+    duration_days: Mapped[int] = mapped_column(Integer)
+    estimated_cost_cents: Mapped[int] = mapped_column(Integer)
+    risk_score: Mapped[float] = mapped_column(Float)
+    explanation: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+
 class AuditEvent(Base):
     __tablename__ = "audit_events"
 
