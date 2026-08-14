@@ -99,7 +99,7 @@ class RuleBasedProvider:
         for offset, line in enumerate(lines):
             lowered = line.lower()
             for keyword, (department, category) in keywords.items():
-                if keyword in lowered:
+                if re.search(rf"\b{re.escape(keyword)}\b", lowered):
                     results.append(
                         {
                             "department": department,

@@ -13,6 +13,7 @@ from cineops.config import get_settings
 from cineops.database import check_database, get_session, initialize_database
 from cineops.extraction import ExtractionError, RuleBasedProvider, analyze_screenplay
 from cineops.screenplays import ScreenplayUploadError, store_screenplay
+from cineops.workspace import get_project, production_health, project_scenes
 
 PACKAGE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
@@ -122,3 +123,77 @@ async def review_requirement(
     requirement.reviewed_at = utc_now()
     session.commit()
     return {"id": requirement.id, "status": requirement.review_status}
+
+
+@app.get("/projects/{project_id}", response_class=HTMLResponse)
+async def production_workspace(
+    request: Request,
+    project_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    q: str = "",
+    location: str = "",
+    time_of_day: str = "",
+    minimum_complexity: float = 0,
+) -> HTMLResponse:
+    project = get_project(session, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    scenes = project_scenes(session, project_id, q, location, time_of_day, minimum_complexity)
+    return templates.TemplateResponse(
+        request=request,
+        name="workspace.html",
+        context={
+            "project": project,
+            "scenes": scenes,
+            "health": production_health(session, project_id),
+            "filters": {"q": q, "location": location, "time_of_day": time_of_day},
+        },
+    )
+
+
+@app.get("/api/projects/{project_id}/production-health")
+async def project_health(
+    project_id: int, session: Annotated[Session, Depends(get_session)]
+) -> dict[str, Any]:
+    if get_project(session, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    health = production_health(session, project_id)
+    return {
+        "scene_count": health.scene_count,
+        "unresolved_requirements": health.unresolved_requirements,
+        "high_risks": health.high_risks,
+        "average_complexity": health.average_complexity,
+    }
+
+
+@app.patch("/api/requirements/{requirement_id}")
+async def edit_requirement(
+    requirement_id: int,
+    description: str,
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, Any]:
+    from cineops.database import AuditEvent, ProductionRequirement
+
+    requirement = session.get(ProductionRequirement, requirement_id)
+    if requirement is None:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+    before = {"description": requirement.description}
+    requirement.description = description.strip()
+    project_id = requirement.scene.screenplay.project_id
+    session.add(
+        AuditEvent(
+            project_id=project_id,
+            action="requirement.edited",
+            entity_type="production_requirement",
+            entity_id=requirement.id,
+            before=before,
+            after={"description": requirement.description},
+        )
+    )
+    session.commit()
+    return {
+        "id": requirement.id,
+        "description": requirement.description,
+        "source_excerpt": requirement.source_excerpt,
+        "review_status": requirement.review_status,
+    }

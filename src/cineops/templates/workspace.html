@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ project.name }} · CineOps AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/app.css') }}">
+  </head>
+  <body class="workspace-body">
+    <main class="workspace">
+      <header>
+        <p class="eyebrow">Production control tower</p>
+        <h1>{{ project.name }}</h1>
+        <p class="lede">Review the plan, resolve uncertainty, and see production pressure before it becomes cost.</p>
+      </header>
+      <section class="health-grid" aria-label="Production health">
+        <article><strong>{{ health.scene_count }}</strong><span>Scenes</span></article>
+        <article><strong>{{ health.unresolved_requirements }}</strong><span>Needs review</span></article>
+        <article><strong>{{ health.high_risks }}</strong><span>High risks</span></article>
+        <article><strong>{{ health.average_complexity }}</strong><span>Avg. complexity</span></article>
+      </section>
+      <form class="filters" method="get" aria-label="Filter scenes">
+        <label>Search <input name="q" value="{{ filters.q }}" placeholder="Heading or location"></label>
+        <label>Location <input name="location" value="{{ filters.location }}"></label>
+        <label>Time <select name="time_of_day"><option value="">Any</option><option>NIGHT</option><option>DAY</option></select></label>
+        <button type="submit">Apply filters</button>
+      </form>
+      <section aria-labelledby="scenes-heading">
+        <h2 id="scenes-heading">Scenes</h2>
+        {% if scenes %}
+        <div class="scene-list">
+          {% for scene in scenes %}
+          <article class="scene-card" tabindex="0">
+            <div><span class="scene-number">{{ scene.scene_number }}</span><h3>{{ scene.heading }}</h3></div>
+            <p>{{ scene.location }} · {{ scene.time_of_day }} · Complexity {{ scene.complexity_score }}</p>
+            <ul>
+              {% for requirement in scene.requirements %}
+              <li><span>{{ requirement.department }}</span> {{ requirement.description }} <em>{{ requirement.review_status }}</em></li>
+              {% else %}<li>No extracted requirements</li>{% endfor %}
+            </ul>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}<p class="empty-state">No scenes match these filters.</p>{% endif %}
+      </section>
+    </main>
+  </body>
+</html>
+

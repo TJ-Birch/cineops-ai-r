@@ -13,4 +13,21 @@ h1 { font-size: clamp(2.6rem, 8vw, 5.8rem); line-height: .95; margin: 1rem 0; le
 section { border: 1px solid #292e3a; border-radius: 1rem; padding: 1.5rem; margin-top: 3rem; background: #11141b; }
 section h2 { margin-top: 0; }
 section p { color: #b8bdc9; margin-bottom: 0; }
+.workspace-body { display: block; }
+.workspace { margin: 4rem auto; width: min(1100px, calc(100% - 3rem)); }
+.workspace h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); }
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; background: transparent; border: 0; padding: 0; }
+.health-grid article, .scene-card { background: #11141b; border: 1px solid #292e3a; border-radius: 1rem; padding: 1.25rem; }
+.health-grid strong { display: block; font-size: 2rem; color: #f2b84b; }
+.health-grid span, .scene-card p, .scene-card li { color: #b8bdc9; }
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 2.5rem 0; }
+.filters label { display: grid; gap: .4rem; color: #b8bdc9; }
+.filters input, .filters select, .filters button { color: inherit; background: #11141b; border: 1px solid #3a4050; border-radius: .5rem; padding: .75rem; }
+.filters button { background: #f2b84b; color: #17130a; font-weight: 700; cursor: pointer; }
+.scene-list { display: grid; gap: 1rem; }
+.scene-card:focus { outline: 3px solid #f2b84b; outline-offset: 3px; }
+.scene-card h3 { display: inline; margin-left: 1rem; }
+.scene-number { color: #f2b84b; font-weight: 700; }
+.scene-card li em { color: #f2b84b; margin-left: .5rem; }
+.empty-state { padding: 2rem; border: 1px dashed #3a4050; border-radius: 1rem; }
 
