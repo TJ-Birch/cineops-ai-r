@@ -1,0 +1,27 @@
+[
+  {
+    "name": "restaurant prop",
+    "screenplay": "INT. RESTAURANT - NIGHT\nMAYA carries a red umbrella.",
+    "expected": {
+      "headings": ["INT. RESTAURANT - NIGHT"],
+      "requirement_categories": ["prop"]
+    }
+  },
+  {
+    "name": "highway logistics",
+    "screenplay": "EXT. HIGHWAY - DAY\nA car stops beside a crowd in uniform.",
+    "expected": {
+      "headings": ["EXT. HIGHWAY - DAY"],
+      "requirement_categories": ["vehicle", "extras", "costume"]
+    }
+  },
+  {
+    "name": "effects complexity",
+    "screenplay": "INT. WAREHOUSE - NIGHT\nAn explosion throws the red umbrella across the floor.",
+    "expected": {
+      "headings": ["INT. WAREHOUSE - NIGHT"],
+      "requirement_categories": ["special_effect", "prop"]
+    }
+  }
+]
+

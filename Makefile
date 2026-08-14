@@ -1,4 +1,4 @@
-.PHONY: setup dev migrate seed lint format typecheck test check
+.PHONY: setup dev migrate seed lint format typecheck test eval check
 
 export UV_CACHE_DIR := $(CURDIR)/.uv-cache
 
@@ -26,4 +26,7 @@ typecheck:
 test:
 	uv run --no-sync pytest
 
-check: lint typecheck test
+eval:
+	uv run --no-sync python -m cineops.evaluation
+
+check: lint typecheck test eval
